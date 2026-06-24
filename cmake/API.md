@@ -28,12 +28,24 @@ nxdk_generate_xbe(<target>
 ##
 
 ```cmake
-nxdk_add_shaders(<target> <shaders...>)
+nxdk_add_shaders(<target> <shaders...> [OUTPUT_DIR <path>])
 ```
 | Argument | Required | Description |
 | :---- | :---- | :---- |
 | `<target>` | Yes | Executable CMake target to include shaders for. |
 | `<shaders...>` | Yes | List of shaders to be compiled to .inl and included in the target. Takes .ps/.vs files. |
+| `OUTPUT_DIR` | No | Optional param for .inl file output directory. |
+
+##
+
+```cmake
+nxdk_add_rc_shaders(<target> <shaders...> [OUTPUT_DIR <path>])
+```
+| Argument | Required | Description |
+| :---- | :---- | :---- |
+| `<target>` | Yes | Executable CMake target to include shaders for. |
+| `<shaders...>` | Yes | List of shaders to be compiled to .inl and included in the target. Takes .ps/.vs files. |
+| `OUTPUT_DIR` | No | Optional param for .inl file output directory. |
 
 ##
 

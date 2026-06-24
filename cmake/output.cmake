@@ -223,17 +223,31 @@ function(nxdk_add_assets target_name)
     endforeach()
 endfunction()
 
-function(nxdk_add_shaders target_name)
-    _nxdk_get_cgc(_cgc_exe)
-    set(_gen_dir "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_shader_include")
+function(_nxdk_target_scope target_name out_scope)
+    get_target_property(_type ${target_name} TYPE)
+    if(_type STREQUAL "INTERFACE_LIBRARY")
+        set(${out_scope} INTERFACE PARENT_SCOPE)
+    else()
+        set(${out_scope} PRIVATE PARENT_SCOPE)
+    endif()
+endfunction()
 
-    foreach(_shader ${ARGN})
+function(nxdk_add_shaders target_name)
+    cmake_parse_arguments(ARG "" "OUTPUT_DIR" "" ${ARGN})
+    _nxdk_get_cgc(_cgc_exe)
+    _nxdk_target_scope(${target_name} _scope)
+    set(_gen_dir "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_shader_include")
+    if(ARG_OUTPUT_DIR)
+        set(_gen_dir "${ARG_OUTPUT_DIR}")
+    endif()
+
+    foreach(_shader ${ARG_UNPARSED_ARGUMENTS})
         if(NOT EXISTS "${_shader}")
             message(FATAL_ERROR "Shader file ${_shader} does not exist")
         endif()
 
-        get_filename_component(_shader_name ${_shader} NAME)
-        get_filename_component(_shader_stem ${_shader} NAME_WE)
+        get_filename_component(_shader_name "${_shader}" NAME)
+        get_filename_component(_shader_stem "${_shader}" NAME_WE)
 
         if(_shader_name MATCHES "\\.vs\\.cg$" OR _shader_name MATCHES "\\.vs$")
             _nxdk_get_vp20(${target_name} _compiler_exe)
@@ -251,12 +265,12 @@ function(nxdk_add_shaders target_name)
         set(_inl_out "${_gen_dir}/${_shader_base}.inl")
 
         add_custom_command(
-            OUTPUT ${_inl_out}
-            DEPENDS ${_shader} ${_cgc_exe} ${_compiler_exe}
+            OUTPUT "${_inl_out}"
+            DEPENDS "${_shader}" "${_cgc_exe}" "${_compiler_exe}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${_gen_dir}"
             COMMAND ${CMAKE_COMMAND} -E rm -f "${_tmp_out}" "${_inl_out}"
-            COMMAND 
-                ${_cgc_exe}
+            COMMAND
+                "${_cgc_exe}"
                 -profile ${_profile}
                 -o "${_tmp_out}"
                 "${_shader}"
@@ -265,13 +279,49 @@ function(nxdk_add_shaders target_name)
                 -DINPUT=${_tmp_out}
                 -DOUTPUT=${_inl_out}
                 -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/runandcapture.cmake"
-            # COMMAND ${CMAKE_COMMAND} -E rm -f "${_tmp_out}"
             COMMENT "Compiling shader ${_shader}"
         )
-        target_sources(${target_name} PRIVATE ${_inl_out})
+        target_sources(${target_name} ${_scope} "${_inl_out}")
     endforeach()
 
-    target_include_directories(${target_name} PRIVATE ${_gen_dir})
+    target_include_directories(${target_name} ${_scope} "${_gen_dir}")
+endfunction()
+
+# nxdk_add_rc_shaders: compile NV register combiner assembly shaders (!!TS1.0/!!RC1.0
+# format) directly with fp20compiler, bypassing cgc which cannot parse them.
+function(nxdk_add_rc_shaders target_name)
+    cmake_parse_arguments(ARG "" "OUTPUT_DIR" "" ${ARGN})
+    _nxdk_get_fp20(${target_name} _fp20_exe)
+    _nxdk_target_scope(${target_name} _scope)
+    set(_gen_dir "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_shader_include")
+    if(ARG_OUTPUT_DIR)
+        set(_gen_dir "${ARG_OUTPUT_DIR}")
+    endif()
+
+    foreach(_shader ${ARG_UNPARSED_ARGUMENTS})
+        if(NOT EXISTS "${_shader}")
+            message(FATAL_ERROR "Shader file ${_shader} does not exist")
+        endif()
+
+        get_filename_component(_shader_stem "${_shader}" NAME_WE)
+        set(_inl_out "${_gen_dir}/${_shader_stem}.inl")
+
+        add_custom_command(
+            OUTPUT "${_inl_out}"
+            DEPENDS "${_shader}" "${_fp20_exe}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${_gen_dir}"
+            COMMAND ${CMAKE_COMMAND} -E rm -f "${_inl_out}"
+            COMMAND ${CMAKE_COMMAND}
+                -DCOMPILER=${_fp20_exe}
+                -DINPUT=${_shader}
+                -DOUTPUT=${_inl_out}
+                -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/runandcapture.cmake"
+            COMMENT "Compiling RC shader ${_shader}"
+        )
+        target_sources(${target_name} ${_scope} "${_inl_out}")
+    endforeach()
+
+    target_include_directories(${target_name} ${_scope} "${_gen_dir}")
 endfunction()
 
 function(nxdk_add_binaries target_name)

@@ -79,6 +79,34 @@ set(CMAKE_EXE_LINKER_FLAGS_INIT "\
     -base:0x00010000 \
     -fixed \
 ")
+
+# Debug information format.
+# codeview (default): emits CodeView records; lld-link writes a .pdb sidecar.
+# dwarf:              emits DWARF sections embedded in the PE/XBE.
+# Setting this in the toolchain also prevents CMake from injecting its
+# platform-default MSVC-compatible debug flags (--dependent-lib=msvcrtd etc.)
+# when clang is invoked from inside a Visual Studio build environment.
+set(NXDK_DEBUG_FORMAT "codeview" CACHE STRING
+    "Debug info format written into Xbox executables: codeview (PDB) or dwarf (embedded)")
+set_property(CACHE NXDK_DEBUG_FORMAT PROPERTY STRINGS "codeview" "dwarf")
+
+if(NXDK_DEBUG_FORMAT STREQUAL "dwarf")
+    set(_nxdk_dbg_cflags "-g")
+    set(_nxdk_dbg_ldflags "")
+else()
+    set(_nxdk_dbg_cflags "-g -Xclang -gcodeview")
+    set(_nxdk_dbg_ldflags "/debug")
+endif()
+
+set(CMAKE_C_FLAGS_DEBUG_INIT            "${_nxdk_dbg_cflags} -O0")
+set(CMAKE_CXX_FLAGS_DEBUG_INIT          "${_nxdk_dbg_cflags} -O0")
+set(CMAKE_ASM_FLAGS_DEBUG_INIT          "${_nxdk_dbg_cflags}")
+set(CMAKE_C_FLAGS_RELWITHDEBINFO_INIT   "-O2 ${_nxdk_dbg_cflags}")
+set(CMAKE_CXX_FLAGS_RELWITHDEBINFO_INIT "-O2 ${_nxdk_dbg_cflags}")
+set(CMAKE_ASM_FLAGS_RELWITHDEBINFO_INIT "-O2 ${_nxdk_dbg_cflags}")
+set(CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT            "${_nxdk_dbg_ldflags}")
+set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO_INIT   "${_nxdk_dbg_ldflags}")
+
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "\
     -subsystem:windows \
     -dll \
